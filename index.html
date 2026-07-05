@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>夫琅禾费衍射模拟器</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0d1117; color: #e6edf3;
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    }
+    header {
+      width: 100%; padding: 14px 28px;
+      background: linear-gradient(90deg,#161b22,#1c2333);
+      border-bottom: 1px solid #30363d;
+    }
+    header h1 { font-size: 1.15rem; font-weight: 600; color: #58a6ff; }
+    header p  { font-size: 0.76rem; color: #8b949e; margin-top: 2px; }
+
+    .main-layout {
+      display: flex; flex-wrap: wrap; gap: 18px;
+      padding: 18px 16px; width: 100%; max-width: 1380px; justify-content: center;
+    }
+
+    .panel {
+      background: #161b22; border: 1px solid #30363d;
+      border-radius: 12px; padding: 18px 16px; width: 296px; flex-shrink: 0;
+    }
+    .panel-section { margin-bottom: 16px; }
+    .section-title {
+      font-size: 0.72rem; font-weight: 600; color: #58a6ff;
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px;
+    }
+
+    /* 孔型选择 */
+    .aperture-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 12px;
+    }
+    .apt-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 7px 3px; border-radius: 8px; border: 1px solid #30363d;
+      background: #0d1117; cursor: pointer; transition: all 0.15s;
+    }
+    .apt-btn:hover { border-color: #58a6ff88; background: #1c2333; }
+    .apt-btn.active { border-color: #58a6ff; background: #1c2333; box-shadow: 0 0 0 1px #58a6ff33; }
+    .apt-btn svg { width: 26px; height: 26px; }
+    .apt-btn span { font-size: 0.62rem; color: #8b949e; }
+    .apt-btn.active span { color: #c9d1d9; }
+
+    .shape-params { display: none; }
+    .shape-params.visible { display: block; }
+
+    .param-group { margin-bottom: 12px; }
+    .param-label {
+      display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;
+    }
+    .param-label span:first-child { font-size: 0.82rem; color: #c9d1d9; }
+    .param-value { font-size: 0.8rem; font-weight: 700; color: #f0a500; min-width: 72px; text-align: right; }
+
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%; height: 5px;
+      border-radius: 3px; background: #30363d; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 15px; height: 15px;
+      border-radius: 50%; background: #58a6ff; border: 2px solid #0d1117;
+    }
+    input[type="range"]:hover::-webkit-slider-thumb { background: #79c0ff; }
+
+    .divider { border: none; border-top: 1px solid #21262d; margin: 12px 0; }
+
+    .color-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+    .color-btn {
+      padding: 3px 8px; border-radius: 20px; border: 1px solid #30363d;
+      font-size: 0.7rem; cursor: pointer; background: #0d1117; color: #c9d1d9;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .color-btn:hover, .color-btn.active { border-color: #58a6ff; background: #1c2333; }
+
+    .screen-range-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 4px;
+    }
+    .screen-range-row label { font-size: 0.78rem; color: #8b949e; white-space: nowrap; }
+    .screen-range-row select {
+      flex: 1; background: #0d1117; border: 1px solid #30363d; border-radius: 6px;
+      color: #c9d1d9; font-size: 0.78rem; padding: 4px 6px; cursor: pointer; outline: none;
+    }
+
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .metric-card {
+      background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 7px 9px;
+    }
+    .metric-card .label { font-size: 0.67rem; color: #8b949e; }
+    .metric-card .value { font-size: 0.88rem; font-weight: 700; color: #58a6ff; margin-top: 2px; }
+
+    .formula-box {
+      background: #0d1117; border: 1px solid #21262d; border-radius: 8px;
+      padding: 9px 11px; font-size: 0.74rem; color: #8b949e; line-height: 1.8; margin-top: 8px;
+    }
+    .formula-box .f { color: #a5d6ff; font-family: "Courier New", monospace; font-size: 0.74rem; }
+    .formula-box b { color: #c9d1d9; }
+
+    .canvas-area { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 14px; }
+    .canvas-card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 12px;
+    }
+    .canvas-card-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+    }
+    .canvas-card-header h3 { font-size: 0.75rem; color: #8b949e; text-transform: uppercase; letter-spacing: 0.07em; }
+    .screen-info { font-size: 0.72rem; color: #484f58; }
+
+    .canvas-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .canvas-col { flex: 1; min-width: 180px; }
+    .canvas-col h4 { font-size: 0.68rem; color: #484f58; text-align: center; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    canvas { display: block; border-radius: 6px; background: #000; width: 100%; }
+
+    footer { margin: 6px 0 18px; font-size: 0.68rem; color: #484f58; text-align: center; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>夫琅禾费衍射模拟器</h1>
+  <p>Fraunhofer Diffraction Simulator &nbsp;·&nbsp; 圆孔 / 正方形 / 长方形 / 三角形 / 五边形 &nbsp;·&nbsp; 观察屏绝对坐标</p>
+</header>
+
+<div class="main-layout">
+
+  <!-- ===== 控制面板 ===== -->
+  <div class="panel">
+
+    <div class="panel-section">
+      <div class="section-title">孔型选择</div>
+      <div class="aperture-grid" id="apt-grid">
+        <button class="apt-btn active" data-shape="circle">
+          <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="10" fill="none" stroke="#58a6ff" stroke-width="2.2"/></svg>
+          <span>圆孔</span>
+        </button>
+        <button class="apt-btn" data-shape="square">
+          <svg viewBox="0 0 28 28"><rect x="4" y="4" width="20" height="20" fill="none" stroke="#58a6ff" stroke-width="2.2"/></svg>
+          <span>正方形</span>
+        </button>
+        <button class="apt-btn" data-shape="rect">
+          <svg viewBox="0 0 28 28"><rect x="2" y="7" width="24" height="14" fill="none" stroke="#58a6ff" stroke-width="2.2"/></svg>
+          <span>长方形</span>
+        </button>
+        <button class="apt-btn" data-shape="triangle">
+          <svg viewBox="0 0 28 28"><polygon points="14,3 26,25 2,25" fill="none" stroke="#58a6ff" stroke-width="2.2"/></svg>
+          <span>三角形</span>
+        </button>
+        <button class="apt-btn" data-shape="pentagon">
+          <svg viewBox="0 0 28 28"><polygon points="14,2 26,10 22,24 6,24 2,10" fill="none" stroke="#58a6ff" stroke-width="2.2"/></svg>
+          <span>五边形</span>
+        </button>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="panel-section">
+      <div class="section-title">光学参数</div>
+      <div class="param-group">
+        <div class="param-label"><span>波长 λ</span><span class="param-value" id="val-lambda">550 nm</span></div>
+        <input type="range" id="sl-lambda" min="380" max="780" step="1" value="550" />
+        <div class="color-row" id="preset-colors">
+          <button class="color-btn" data-wl="405" style="color:#c060ff">紫 405</button>
+          <button class="color-btn" data-wl="450" style="color:#4488ff">蓝 450</button>
+          <button class="color-btn" data-wl="520" style="color:#40cc40">绿 520</button>
+          <button class="color-btn active" data-wl="550" style="color:#aadd00">黄绿 550</button>
+          <button class="color-btn" data-wl="620" style="color:#ff8800">橙 620</button>
+          <button class="color-btn" data-wl="660" style="color:#ff3030">红 660</button>
+        </div>
+      </div>
+      <div class="param-group">
+        <div class="param-label"><span>观测距离 L</span><span class="param-value" id="val-L">1.00 m</span></div>
+        <input type="range" id="sl-L" min="0.1" max="5.0" step="0.05" value="1.0" />
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="panel-section">
+      <div class="section-title">孔径参数</div>
+
+      <!-- 圆孔 -->
+      <div class="shape-params visible" id="params-circle">
+        <div class="param-group">
+          <div class="param-label"><span>直径 d</span><span class="param-value" id="val-d-circle">100 μm</span></div>
+          <input type="range" id="sl-d-circle" min="10" max="500" step="1" value="100" />
+        </div>
+      </div>
+
+      <!-- 正方形 -->
+      <div class="shape-params" id="params-square">
+        <div class="param-group">
+          <div class="param-label"><span>边长 a</span><span class="param-value" id="val-a-square">100 μm</span></div>
+          <input type="range" id="sl-a-square" min="10" max="500" step="1" value="100" />
+        </div>
+        <div class="param-group">
+          <div class="param-label"><span>旋转角 φ</span><span class="param-value" id="val-rot-square">0°</span></div>
+          <input type="range" id="sl-rot-square" min="0" max="45" step="1" value="0" />
+        </div>
+      </div>
+
+      <!-- 长方形 -->
+      <div class="shape-params" id="params-rect">
+        <div class="param-group">
+          <div class="param-label"><span>宽度 a</span><span class="param-value" id="val-a-rect">150 μm</span></div>
+          <input type="range" id="sl-a-rect" min="10" max="500" step="1" value="150" />
+        </div>
+        <div class="param-group">
+          <div class="param-label"><span>高度 b</span><span class="param-value" id="val-b-rect">80 μm</span></div>
+          <input type="range" id="sl-b-rect" min="10" max="500" step="1" value="80" />
+        </div>
+        <div class="param-group">
+          <div class="param-label"><span>旋转角 φ</span><span class="param-value" id="val-rot-rect">0°</span></div>
+          <input type="range" id="sl-rot-rect" min="0" max="90" step="1" value="0" />
+        </div>
+      </div>
+
+      <!-- 三角形 -->
+      <div class="shape-params" id="params-triangle">
+        <div class="param-group">
+          <div class="param-label"><span>边长 a</span><span class="param-value" id="val-a-triangle">120 μm</span></div>
+          <input type="range" id="sl-a-triangle" min="10" max="500" step="1" value="120" />
+        </div>
+        <div class="param-group">
+          <div class="param-label"><span>旋转角 φ</span><span class="param-value" id="val-rot-triangle">0°</span></div>
+          <input type="range" id="sl-rot-triangle" min="0" max="120" step="1" value="0" />
+        </div>
+      </div>
+
+      <!-- 五边形 -->
+      <div class="shape-params" id="params-pentagon">
+        <div class="param-group">
+          <div class="param-label"><span>外接圆半径 R</span><span class="param-value" id="val-r-pentagon">80 μm</span></div>
+          <input type="range" id="sl-r-pentagon" min="10" max="300" step="1" value="80" />
+        </div>
+        <div class="param-group">
+          <div class="param-label"><span>旋转角 φ</span><span class="param-value" id="val-rot-pentagon">0°</span></div>
+          <input type="range" id="sl-rot-pentagon" min="0" max="72" step="1" value="0" />
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="panel-section">
+      <div class="section-title">显示设置</div>
+      <div class="param-group">
+        <div class="param-label"><span>观察屏半径（绝对）</span></div>
+        <div class="screen-range-row">
+          <label>±</label>
+          <select id="sel-screen">
+            <option value="0.005">5 mm</option>
+            <option value="0.01">10 mm</option>
+            <option value="0.02">20 mm</option>
+            <option value="0.05" selected>50 mm</option>
+            <option value="0.10">100 mm</option>
+            <option value="0.20">200 mm</option>
+          </select>
+        </div>
+      </div>
+      <div class="param-group">
+        <div class="param-label"><span>显示亮度</span><span class="param-value" id="val-bright">1.0×</span></div>
+        <input type="range" id="sl-bright" min="0.2" max="8.0" step="0.1" value="1.0" />
+      </div>
+      <div class="param-group">
+        <div class="param-label"><span>色调映射</span></div>
+        <div class="screen-range-row">
+          <select id="sel-tonemap">
+            <option value="gamma">Gamma 0.45</option>
+            <option value="log">对数映射</option>
+            <option value="linear">线性</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="panel-section">
+      <div class="section-title">实时计算</div>
+      <div class="metrics">
+        <div class="metric-card"><div class="label" id="met-label-1">特征尺寸</div><div class="value" id="met-v1">—</div></div>
+        <div class="metric-card"><div class="label" id="met-label-2">衍射角</div><div class="value" id="met-v2">—</div></div>
+        <div class="metric-card"><div class="label">第一暗纹位置</div><div class="value" id="met-v3">—</div></div>
+        <div class="metric-card"><div class="label">远场条件 L≫</div><div class="value" id="met-v4">—</div></div>
+      </div>
+    </div>
+
+    <div class="formula-box" id="formula-box"></div>
+
+  </div>
+
+  <!-- ===== 图像区域 ===== -->
+  <div class="canvas-area">
+    <div class="canvas-card">
+      <div class="canvas-card-header">
+        <h3>二维衍射图样（观察屏）</h3>
+        <span class="screen-info" id="screen-info-2d">—</span>
+      </div>
+      <div class="canvas-row">
+        <div class="canvas-col" style="max-width:200px">
+          <h4>孔径形状</h4>
+          <canvas id="canvas-apt" width="200" height="200"></canvas>
+        </div>
+        <div class="canvas-col">
+          <h4>衍射图样</h4>
+          <canvas id="canvas2d" width="520" height="520"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="canvas-card">
+      <div class="canvas-card-header">
+        <h3>截面强度分布（fy = 0）</h3>
+        <span class="screen-info" id="screen-info-1d">—</span>
+      </div>
+      <canvas id="canvas1d" width="760" height="220"></canvas>
+    </div>
+  </div>
+</div>
+
+<footer>夫琅禾费衍射模拟器 · 纯离线 · 无需网络</footer>
+
+<script>
+'use strict';
+
+// =====================================================================
+// 工具函数
+// =====================================================================
+function fmtLen(m) {
+  const a = Math.abs(m);
+  if (a >= 0.1)    return (m*100).toFixed(2)+' cm';
+  if (a >= 0.001)  return (m*1e3).toFixed(3)+' mm';
+  if (a >= 1e-6)   return (m*1e6).toFixed(2)+' μm';
+  return (m*1e9).toFixed(1)+' nm';
+}
+
+function wavelengthToRGB(nm) {
+  let r,g,b;
+  if      (nm<380){r=0;g=0;b=0;}
+  else if (nm<440){r=(440-nm)/60;g=0;b=1;}
+  else if (nm<490){r=0;g=(nm-440)/50;b=1;}
+  else if (nm<510){r=0;g=1;b=(510-nm)/20;}
+  else if (nm<580){r=(nm-510)/70;g=1;b=0;}
+  else if (nm<645){r=1;g=(645-nm)/65;b=0;}
+  else if (nm<=780){r=1;g=0;b=0;}
+  else{r=0;g=0;b=0;}
+  let f=1;
+  if(nm>=380&&nm<420) f=0.3+0.7*(nm-380)/40;
+  else if(nm>700&&nm<=780) f=0.3+0.7*(780-nm)/80;
+  return [r*f,g*f,b*f];
+}
+
+// =====================================================================
+// 贝塞尔函数 J1 — NR bessj1 有理函数近似（精度 > 1e-7）
+// =====================================================================
+function besselJ1(x) {
+  const ax = Math.abs(x);
+  let ans;
+  if (ax < 8.0) {
+    const y = x*x;
+    const a1 = x*(72362614232.0+y*(-7895059235.0+y*(242396853.1
+        +y*(-2972611.439+y*(15704.48260+y*(-30.16036606))))));
+    const a2 = 144725228442.0+y*(2300535178.0+y*(18583304.74
+        +y*(99447.43394+y*(376.9991397+y))));
+    ans = a1/a2;
+  } else {
+    const z=8.0/ax, y=z*z, xx=ax-2.356194491;
+    const a1=1.0+y*(0.183105e-2+y*(-0.3516396496e-1+y*(0.2457520174e-1+y*(-0.240337019e-1))));
+    const a2=0.04687499995+y*(-0.2002690873e-1+y*(0.8449199096e-2+y*(-0.88228987e-2+y*0.105787412e-1)));
+    ans=Math.sqrt(0.636619772/ax)*(Math.cos(xx)*a1-z*Math.sin(xx)*a2);
+    if(x<0) ans=-ans;
+  }
+  return ans;
+}
+
+// =====================================================================
+// sinc(x) = sin(πx)/(πx)
+// =====================================================================
+function sinc(x) {
+  if (Math.abs(x) < 1e-10) return 1.0;
+  const px = Math.PI*x;
+  return Math.sin(px)/px;
+}
+
+// =====================================================================
+// 色调映射
+// =====================================================================
+function applyTonemap(I, mode, bright) {
+  I = I * bright;
+  if (I > 1) I = 1;
+  if (mode === 'gamma')  return Math.pow(I, 0.45);
+  if (mode === 'log')    return Math.log1p(I*9)/Math.LN10;
+  return I;
+}
+
+// =====================================================================
+// 强度计算
+// 统一约定：fx = sinθx/λ = x/(λL)（单位 1/m，即空间频率）
+//           fy = sinθy/λ = y/(λL)
+// =====================================================================
+
+// 圆孔：u = π·d·|f|，其中 |f| = sqrt(fx²+fy²)，d 为直径
+// 因为 sinθ = |f|·λ，u = π·d·sinθ/λ = π·d·|f|·λ/λ = π·d·|f|
+function intensityCircle(fx, fy, d) {
+  const f = Math.sqrt(fx*fx + fy*fy);
+  const u = Math.PI * d * f;
+  if (u < 1e-10) return 1.0;
+  const v = 2.0*besselJ1(u)/u;
+  return v*v;
+}
+
+// 矩形孔（含旋转）：I = sinc²(a·fx') · sinc²(b·fy')
+// 旋转角 phi 后，fx' = fx·cosφ + fy·sinφ，fy' = -fx·sinφ + fy·cosφ
+function intensityRect(fx, fy, a, b, phi) {
+  const c=Math.cos(phi), s=Math.sin(phi);
+  const fx2 =  c*fx + s*fy;
+  const fy2 = -s*fx + c*fy;
+  return sinc(a*fx2)*sinc(a*fx2) * sinc(b*fy2)*sinc(b*fy2);
+}
+
+// =====================================================================
+// 多边形衍射（解析边界积分）
+// 参考：Goodman, Fourier Optics; Mahon 1994
+// U(fx,fy) = (1/(2πi·|f|²·A)) · Σ_k [ (fy·Δxk - fx·Δyk) · sinc(f·Δrk) · exp(2πi·f·rk_mid) ]
+// 实际使用更稳定的逐边积分公式
+//
+// 精确公式（Bracewell / Goodman）：
+// U(f) = (1/A) · Σ_k integral_{edge k} exp(2πi(fx·x+fy·y)) dl
+//       = (1/A) · Σ_k [ (xk·fy - yk·fx + ...) · ... ]
+//
+// 使用 Stokes 定理的标准推导：
+// U(fx,fy) = (1/(2πi·A)) · Σ_k [ (fy·dxk - fx·dyk) / (fx·dxk+fy·dyk) ]
+//            · [exp(2πi(fx·xj+fy·yj)) - exp(2πi(fx·xk+fy·yk))]
+// =====================================================================
+function polygonDiffraction(fx, fy, verts) {
+  const n = verts.length;
+  // 面积（Shoelace）
+  let area = 0;
+  for (let i=0; i<n; i++) {
+    const j=(i+1)%n;
+    area += verts[i][0]*verts[j][1] - verts[j][0]*verts[i][1];
+  }
+  area = Math.abs(area)*0.5;
+
+  const f2 = fx*fx + fy*fy;
+  if (f2 < 1e-20) return 1.0; // 中心点
+
+  const TWO_PI = 2*Math.PI;
+  let re=0, im=0;
+
+  for (let k=0; k<n; k++) {
+    const j=(k+1)%n;
+    const xk=verts[k][0], yk=verts[k][1];
+    const xj=verts[j][0], yj=verts[j][1];
+    const dxk=xj-xk, dyk=yj-yk;
+
+    // 法向贡献因子
+    const nfac = fy*dxk - fx*dyk;
+    if (Math.abs(nfac) < 1e-30) continue;
+
+    // 沿边的频率投影
+    const fdotd = fx*dxk + fy*dyk; // f·Δr
+
+    // 两端点的相位
+    const phi_k = TWO_PI*(fx*xk + fy*yk);
+    const phi_j = TWO_PI*(fx*xj + fy*yj);
+
+    let edge_re, edge_im;
+    if (Math.abs(fdotd) < 1e-12) {
+      // 退化：边与 f 垂直，贡献为 exp(i*phi_k)
+      edge_re = Math.cos(phi_k);
+      edge_im = Math.sin(phi_k);
+    } else {
+      // [exp(i*phi_j) - exp(i*phi_k)] / (2πi * fdotd)
+      // = [(cos_j-cos_k) + i*(sin_j-sin_k)] / (2πi * fdotd)
+      // = [(sin_j-sin_k) - i*(cos_j-cos_k)] / (2π * fdotd)
+      const ck=Math.cos(phi_k), sk=Math.sin(phi_k);
+      const cj=Math.cos(phi_j), sj=Math.sin(phi_j);
+      const denom = TWO_PI * fdotd;
+      edge_re = (sj-sk)/denom;
+      edge_im = -(cj-ck)/denom;
+    }
+
+    re += nfac * edge_re;
+    im += nfac * edge_im;
+  }
+
+  // 归一化：除以 (2π * f² * A) 的一半（因为 Stokes 定理的系数）
+  // 实际上公式中已经包含了 1/(2πi)，再除以 A 和 f²
+  const norm = TWO_PI * f2 * area;
+  re /= norm;
+  im /= norm;
+
+  return re*re + im*im;
+}
+
+// =====================================================================
+// 生成多边形顶点（单位：m）
+// =====================================================================
+function triangleVerts(a, phi) {
+  // 等边三角形，边长 a，外接圆半径 R = a/√3
+  const R = a / Math.sqrt(3);
+  const verts = [];
+  for (let i=0; i<3; i++) {
+    const angle = phi + (2*Math.PI*i/3) - Math.PI/2;
+    verts.push([R*Math.cos(angle), R*Math.sin(angle)]);
+  }
+  return verts;
+}
+
+function pentagonVerts(R, phi) {
+  const verts = [];
+  for (let i=0; i<5; i++) {
+    const angle = phi + (2*Math.PI*i/5) - Math.PI/2;
+    verts.push([R*Math.cos(angle), R*Math.sin(angle)]);
+  }
+  return verts;
+}
+
+// =====================================================================
+// 状态
+// =====================================================================
+let currentShape = 'circle';
+let drawTimer = null;
+
+function getParams() {
+  const lambda = parseFloat(document.getElementById('sl-lambda').value)*1e-9;
+  const L      = parseFloat(document.getElementById('sl-L').value);
+  const bright = parseFloat(document.getElementById('sl-bright').value);
+  const screenR = parseFloat(document.getElementById('sel-screen').value);
+  const tonemap_mode = document.getElementById('sel-tonemap').value;
+  const p = { lambda, L, bright, screenR, tonemap_mode };
+
+  if (currentShape==='circle') {
+    p.d = parseFloat(document.getElementById('sl-d-circle').value)*1e-6;
+  } else if (currentShape==='square') {
+    p.a = parseFloat(document.getElementById('sl-a-square').value)*1e-6;
+    p.b = p.a;
+    p.phi = parseFloat(document.getElementById('sl-rot-square').value)*Math.PI/180;
+  } else if (currentShape==='rect') {
+    p.a = parseFloat(document.getElementById('sl-a-rect').value)*1e-6;
+    p.b = parseFloat(document.getElementById('sl-b-rect').value)*1e-6;
+    p.phi = parseFloat(document.getElementById('sl-rot-rect').value)*Math.PI/180;
+  } else if (currentShape==='triangle') {
+    p.a = parseFloat(document.getElementById('sl-a-triangle').value)*1e-6;
+    p.phi = parseFloat(document.getElementById('sl-rot-triangle').value)*Math.PI/180;
+  } else if (currentShape==='pentagon') {
+    p.R = parseFloat(document.getElementById('sl-r-pentagon').value)*1e-6;
+    p.phi = parseFloat(document.getElementById('sl-rot-pentagon').value)*Math.PI/180;
+  }
+  return p;
+}
+
+// =====================================================================
+// Canvas 引用
+// =====================================================================
+const cvApt  = document.getElementById('canvas-apt');
+const ctxApt = cvApt.getContext('2d');
+const cv2d   = document.getElementById('canvas2d');
+const ctx2d  = cv2d.getContext('2d');
+const cv1d   = document.getElementById('canvas1d');
+const ctx1d  = cv1d.getContext('2d');
+
+// =====================================================================
+// 孔径预览
+// =====================================================================
+function drawAperture(p) {
+  const W=cvApt.width, H=cvApt.height;
+  ctxApt.clearRect(0,0,W,H);
+  ctxApt.fillStyle='#000'; ctxApt.fillRect(0,0,W,H);
+  const cx=W/2, cy=H/2, maxR=W*0.42;
+
+  ctxApt.fillStyle='rgba(255,255,255,0.92)';
+  ctxApt.beginPath();
+
+  if (currentShape==='circle') {
+    ctxApt.arc(cx,cy,maxR,0,Math.PI*2);
+  } else if (currentShape==='square') {
+    const hw=maxR, hh=maxR;
+    const c=Math.cos(p.phi), s=Math.sin(p.phi);
+    const corners=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]];
+    corners.forEach((v,i)=>{
+      const x=cx+c*v[0]-s*v[1], y=cy+s*v[0]+c*v[1];
+      i===0?ctxApt.moveTo(x,y):ctxApt.lineTo(x,y);
+    });
+    ctxApt.closePath();
+  } else if (currentShape==='rect') {
+    const scale=maxR/Math.max(p.a,p.b);
+    const hw=p.a*scale, hh=p.b*scale;
+    const c=Math.cos(p.phi), s=Math.sin(p.phi);
+    const corners=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]];
+    corners.forEach((v,i)=>{
+      const x=cx+c*v[0]-s*v[1], y=cy+s*v[0]+c*v[1];
+      i===0?ctxApt.moveTo(x,y):ctxApt.lineTo(x,y);
+    });
+    ctxApt.closePath();
+  } else if (currentShape==='triangle') {
+    for (let i=0;i<3;i++) {
+      const angle=p.phi+(2*Math.PI*i/3)-Math.PI/2;
+      const x=cx+maxR*Math.cos(angle), y=cy+maxR*Math.sin(angle);
+      i===0?ctxApt.moveTo(x,y):ctxApt.lineTo(x,y);
+    }
+    ctxApt.closePath();
+  } else if (currentShape==='pentagon') {
+    for (let i=0;i<5;i++) {
+      const angle=p.phi+(2*Math.PI*i/5)-Math.PI/2;
+      const x=cx+maxR*Math.cos(angle), y=cy+maxR*Math.sin(angle);
+      i===0?ctxApt.moveTo(x,y):ctxApt.lineTo(x,y);
+    }
+    ctxApt.closePath();
+  }
+
+  ctxApt.fill();
+  ctxApt.strokeStyle='rgba(88,166,255,0.4)'; ctxApt.lineWidth=1.5; ctxApt.stroke();
+  ctxApt.fillStyle='rgba(255,255,255,0.35)';
+  ctxApt.font='10px "Segoe UI",sans-serif'; ctxApt.textAlign='center';
+  ctxApt.fillText('孔径预览',cx,H-5);
+}
+
+// =====================================================================
+// 更新指标
+// =====================================================================
+function updateMetrics(p) {
+  const {lambda,L} = p;
+  if (currentShape==='circle') {
+    const r1=1.22*lambda*L/p.d;
+    const theta1=Math.asin(Math.min(1.22*lambda/p.d,1));
+    document.getElementById('met-label-1').textContent='艾里斑半径 r₁';
+    document.getElementById('met-label-2').textContent='第一暗环角';
+    document.getElementById('met-v1').textContent=fmtLen(r1);
+    document.getElementById('met-v2').textContent=(theta1*1e3).toFixed(3)+' mrad';
+    document.getElementById('met-v3').textContent=fmtLen(r1);
+    document.getElementById('met-v4').textContent=fmtLen(p.d*p.d/lambda);
+  } else if (currentShape==='square') {
+    const pos1=lambda*L/p.a;
+    const theta=Math.atan(pos1/L);
+    document.getElementById('met-label-1').textContent='第一暗纹位置';
+    document.getElementById('met-label-2').textContent='衍射角';
+    document.getElementById('met-v1').textContent=fmtLen(pos1);
+    document.getElementById('met-v2').textContent=(theta*1e3).toFixed(3)+' mrad';
+    document.getElementById('met-v3').textContent=fmtLen(pos1);
+    document.getElementById('met-v4').textContent=fmtLen(p.a*p.a/lambda);
+  } else if (currentShape==='rect') {
+    const pa=lambda*L/p.a, pb=lambda*L/p.b;
+    document.getElementById('met-label-1').textContent='暗纹(宽方向)';
+    document.getElementById('met-label-2').textContent='暗纹(高方向)';
+    document.getElementById('met-v1').textContent=fmtLen(pa);
+    document.getElementById('met-v2').textContent=fmtLen(pb);
+    document.getElementById('met-v3').textContent=fmtLen(Math.min(pa,pb));
+    document.getElementById('met-v4').textContent=fmtLen(Math.max(p.a,p.b)**2/lambda);
+  } else if (currentShape==='triangle') {
+    const R=p.a/Math.sqrt(3);
+    document.getElementById('met-label-1').textContent='边长 a';
+    document.getElementById('met-label-2').textContent='外接圆半径 R';
+    document.getElementById('met-v1').textContent=fmtLen(p.a);
+    document.getElementById('met-v2').textContent=fmtLen(R);
+    document.getElementById('met-v3').textContent=fmtLen(lambda*L/p.a);
+    document.getElementById('met-v4').textContent=fmtLen(p.a*p.a/lambda);
+  } else if (currentShape==='pentagon') {
+    const pos1=lambda*L/p.R;
+    const theta=Math.atan(pos1/L);
+    document.getElementById('met-label-1').textContent='外接圆半径 R';
+    document.getElementById('met-label-2').textContent='特征衍射角';
+    document.getElementById('met-v1').textContent=fmtLen(p.R);
+    document.getElementById('met-v2').textContent=(theta*1e3).toFixed(3)+' mrad';
+    document.getElementById('met-v3').textContent=fmtLen(pos1);
+    document.getElementById('met-v4').textContent=fmtLen(p.R*p.R/lambda);
+  }
+}
+
+// =====================================================================
+// 更新公式
+// =====================================================================
+function updateFormula() {
+  const formulas = {
+    circle:   '<b>圆孔</b><br/><span class="f">I = I₀ · [2J₁(πd·|f|) / (πd·|f|)]²</span><br/><span style="font-size:0.71rem;color:#6e7681">|f|=sinθ/λ，第一暗环：sinθ₁=1.22λ/d</span>',
+    square:   '<b>正方形孔</b><br/><span class="f">I = I₀ · sinc²(a·fx) · sinc²(a·fy)</span><br/><span style="font-size:0.71rem;color:#6e7681">fx=sinθx/λ，第一暗纹：sinθ=λ/a</span>',
+    rect:     '<b>长方形孔</b><br/><span class="f">I = I₀ · sinc²(a·fx) · sinc²(b·fy)</span><br/><span style="font-size:0.71rem;color:#6e7681">fx=sinθx/λ，fy=sinθy/λ</span>',
+    triangle: '<b>等边三角形孔</b><br/><span class="f">U(f) = (1/A)·∮ e^{2πi f·r} dr</span><br/><span style="font-size:0.71rem;color:#6e7681">多边形边界积分解析解，I=|U|²</span>',
+    pentagon: '<b>正五边形孔</b><br/><span class="f">U(f) = (1/A)·∮ e^{2πi f·r} dr</span><br/><span style="font-size:0.71rem;color:#6e7681">多边形边界积分解析解，I=|U|²</span>',
+  };
+  document.getElementById('formula-box').innerHTML = formulas[currentShape]||'';
+}
+
+// =====================================================================
+// 计算强度（统一接口）
+// fx = x/(λL)，fy = y/(λL)（空间频率，单位 1/m）
+// =====================================================================
+function computeIntensity(fx, fy, p, verts) {
+  if (currentShape==='circle') {
+    return intensityCircle(fx, fy, p.d);
+  } else if (currentShape==='square'||currentShape==='rect') {
+    return intensityRect(fx, fy, p.a, p.b, p.phi);
+  } else {
+    return polygonDiffraction(fx, fy, verts);
+  }
+}
+
+// =====================================================================
+// 主渲染
+// =====================================================================
+function draw() {
+  const p = getParams();
+  const [rC,gC,bC] = wavelengthToRGB(p.lambda*1e9);
+
+  // 预计算多边形顶点
+  let verts = null;
+  if (currentShape==='triangle') {
+    verts = triangleVerts(p.a, p.phi);
+  } else if (currentShape==='pentagon') {
+    verts = pentagonVerts(p.R, p.phi);
+  }
+
+  drawAperture(p);
+  updateMetrics(p);
+  updateFormula();
+  draw2D(p, rC, gC, bC, verts);
+  draw1D(p, rC, gC, bC, verts);
+}
+
+// =====================================================================
+// 2D 衍射图样
+// =====================================================================
+function draw2D(p, rC, gC, bC, verts) {
+  const W=cv2d.width, H=cv2d.height;
+  const cx=W/2, cy=H/2;
+  const {lambda,L,bright,screenR,tonemap_mode} = p;
+  const scale = (W/2)/screenR; // px/m
+
+  const imageData = ctx2d.createImageData(W,H);
+  const data = imageData.data;
+
+  for (let py=0; py<H; py++) {
+    for (let px=0; px<W; px++) {
+      const xm = (px-cx)/scale; // 物理坐标 m
+      const ym = (py-cy)/scale;
+      // 空间频率：fx = sinθx/λ ≈ x/(λL)
+      const fx = xm/(lambda*L);
+      const fy = ym/(lambda*L);
+
+      const I = computeIntensity(fx, fy, p, verts);
+      const Ig = applyTonemap(I, tonemap_mode, bright);
+      const idx = (py*W+px)*4;
+      data[idx]   = Math.round(rC*Ig*255);
+      data[idx+1] = Math.round(gC*Ig*255);
+      data[idx+2] = Math.round(bC*Ig*255);
+      data[idx+3] = 255;
+    }
+  }
+  ctx2d.putImageData(imageData,0,0);
+
+  // 坐标轴
+  ctx2d.save();
+  ctx2d.strokeStyle='rgba(255,255,255,0.1)'; ctx2d.lineWidth=1; ctx2d.setLineDash([2,4]);
+  ctx2d.beginPath(); ctx2d.moveTo(0,cy); ctx2d.lineTo(W,cy); ctx2d.stroke();
+  ctx2d.beginPath(); ctx2d.moveTo(cx,0); ctx2d.lineTo(cx,H); ctx2d.stroke();
+  ctx2d.setLineDash([]);
+
+  // 比例尺
+  const barTargetPx=W*0.18;
+  const barTargetM=barTargetPx/scale;
+  const mag=Math.pow(10,Math.floor(Math.log10(barTargetM)));
+  let barM=mag;
+  for (const n of [1,2,5,10]) { if(n*mag>=barTargetM*0.5){barM=n*mag;break;} }
+  const barPx=barM*scale;
+  const bx=12, by=H-16;
+  ctx2d.strokeStyle='rgba(255,255,255,0.7)'; ctx2d.lineWidth=2;
+  ctx2d.beginPath(); ctx2d.moveTo(bx,by); ctx2d.lineTo(bx+barPx,by); ctx2d.stroke();
+  [bx,bx+barPx].forEach(x=>{ctx2d.beginPath();ctx2d.moveTo(x,by-4);ctx2d.lineTo(x,by+4);ctx2d.stroke();});
+  ctx2d.fillStyle='rgba(255,255,255,0.7)'; ctx2d.font='11px "Segoe UI",sans-serif'; ctx2d.textAlign='left';
+  ctx2d.fillText(fmtLen(barM),bx,by-7);
+  ctx2d.restore();
+
+  document.getElementById('screen-info-2d').textContent='屏幅：'+fmtLen(2*screenR)+' × '+fmtLen(2*screenR);
+}
+
+// =====================================================================
+// 1D 截面强度曲线（fy=0）
+// =====================================================================
+function draw1D(p, rC, gC, bC, verts) {
+  const W=cv1d.width, H=cv1d.height;
+  const {lambda,L,bright,screenR,tonemap_mode} = p;
+  ctx1d.clearRect(0,0,W,H);
+  ctx1d.fillStyle='#0d1117'; ctx1d.fillRect(0,0,W,H);
+
+  const padL=54, padR=16, padT=22, padB=44;
+  const plotW=W-padL-padR, plotH=H-padT-padB;
+  const xMax_m=screenR;
+  const N=1200;
+
+  // 网格
+  ctx1d.strokeStyle='#21262d'; ctx1d.lineWidth=1;
+  for (let i=0;i<=4;i++) {
+    const gy=padT+(i/4)*plotH;
+    ctx1d.beginPath(); ctx1d.moveTo(padL,gy); ctx1d.lineTo(padL+plotW,gy); ctx1d.stroke();
+  }
+  const zeroX=padL+plotW/2;
+  ctx1d.strokeStyle='#2d333b';
+  ctx1d.beginPath(); ctx1d.moveTo(zeroX,padT); ctx1d.lineTo(zeroX,padT+plotH); ctx1d.stroke();
+
+  // 计算曲线（fy=0）
+  const rawI=[];
+  let Imax=0;
+  for (let i=0;i<=N;i++) {
+    const xm=-xMax_m+(2*xMax_m*i)/N;
+    const fx=xm/(lambda*L);
+    const I=computeIntensity(fx,0,p,verts);
+    rawI.push(I);
+    if(I>Imax) Imax=I;
+  }
+
+  // 归一化
+  const pts=[];
+  for (let i=0;i<=N;i++) {
+    const xm=-xMax_m+(2*xMax_m*i)/N;
+    const Iv=rawI[i]/(Imax||1);
+    const Ig=applyTonemap(Iv,tonemap_mode,bright);
+    const px=padL+((xm+xMax_m)/(2*xMax_m))*plotW;
+    const py=padT+plotH-Math.min(Ig,1)*plotH;
+    pts.push([px,py]);
+  }
+
+  // 渐变填充
+  const grad=ctx1d.createLinearGradient(0,padT,0,padT+plotH);
+  const rc=Math.round(rC*255), gc=Math.round(gC*255), bc=Math.round(bC*255);
+  grad.addColorStop(0,`rgba(${rc},${gc},${bc},0.55)`);
+  grad.addColorStop(1,`rgba(${rc},${gc},${bc},0.04)`);
+  ctx1d.beginPath();
+  ctx1d.moveTo(pts[0][0],pts[0][1]);
+  for (let i=1;i<pts.length;i++) ctx1d.lineTo(pts[i][0],pts[i][1]);
+  ctx1d.lineTo(padL+plotW,padT+plotH); ctx1d.lineTo(padL,padT+plotH); ctx1d.closePath();
+  ctx1d.fillStyle=grad; ctx1d.fill();
+
+  // 曲线
+  ctx1d.beginPath(); ctx1d.moveTo(pts[0][0],pts[0][1]);
+  for (let i=1;i<pts.length;i++) ctx1d.lineTo(pts[i][0],pts[i][1]);
+  ctx1d.strokeStyle=`rgb(${rc},${gc},${bc})`; ctx1d.lineWidth=2; ctx1d.stroke();
+
+  // 坐标轴
+  ctx1d.strokeStyle='#484f58'; ctx1d.lineWidth=1.5;
+  ctx1d.beginPath(); ctx1d.moveTo(padL,padT); ctx1d.lineTo(padL,padT+plotH); ctx1d.lineTo(padL+plotW,padT+plotH); ctx1d.stroke();
+
+  // Y 轴刻度
+  ctx1d.fillStyle='#8b949e'; ctx1d.font='11px "Segoe UI",sans-serif'; ctx1d.textAlign='right';
+  for (let i=0;i<=4;i++) {
+    const gy=padT+(1-i/4)*plotH;
+    ctx1d.fillText((i/4).toFixed(2),padL-5,gy+4);
+  }
+  ctx1d.save(); ctx1d.translate(13,padT+plotH/2); ctx1d.rotate(-Math.PI/2);
+  ctx1d.textAlign='center'; ctx1d.fillText('I / I₀',0,0); ctx1d.restore();
+
+  // X 轴刻度
+  const useUM=xMax_m<5e-4, useMM=xMax_m<0.5;
+  const unit=useUM?1e6:useMM?1e3:100;
+  const unitStr=useUM?'μm':useMM?'mm':'cm';
+  ctx1d.textAlign='center'; ctx1d.fillStyle='#8b949e'; ctx1d.font='11px "Segoe UI",sans-serif';
+  for (let i=0;i<=6;i++) {
+    const xm=-xMax_m+(2*xMax_m*i)/6;
+    const px=padL+((xm+xMax_m)/(2*xMax_m))*plotW;
+    ctx1d.fillText((xm*unit).toFixed(1),px,padT+plotH+14);
+  }
+  ctx1d.fillText(`位置 / ${unitStr}（fy = 0 截面，绝对坐标）`,padL+plotW/2,padT+plotH+32);
+
+  // 峰值标注
+  ctx1d.fillStyle='rgba(255,255,255,0.45)'; ctx1d.font='bold 11px "Segoe UI",sans-serif'; ctx1d.textAlign='center';
+  ctx1d.fillText('I₀',zeroX,padT+14);
+
+  document.getElementById('screen-info-1d').textContent='横轴：±'+fmtLen(screenR)+'（固定绝对坐标）';
+}
+
+// =====================================================================
+// 事件绑定
+// =====================================================================
+document.getElementById('apt-grid').addEventListener('click', e=>{
+  const btn=e.target.closest('.apt-btn');
+  if(!btn) return;
+  document.querySelectorAll('.apt-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentShape=btn.dataset.shape;
+  document.querySelectorAll('.shape-params').forEach(el=>el.classList.remove('visible'));
+  const el=document.getElementById('params-'+currentShape);
+  if(el) el.classList.add('visible');
+  scheduleDraw();
+});
+
+function bindSlider(id, valId, unit, dec) {
+  const sl=document.getElementById(id);
+  if(!sl) return;
+  sl.addEventListener('input', function(){
+    document.getElementById(valId).textContent=parseFloat(this.value).toFixed(dec)+' '+unit;
+    scheduleDraw();
+  });
+}
+bindSlider('sl-lambda','val-lambda','nm',0);
+bindSlider('sl-L','val-L','m',2);
+bindSlider('sl-bright','val-bright','×',1);
+bindSlider('sl-d-circle','val-d-circle','μm',0);
+bindSlider('sl-a-square','val-a-square','μm',0);
+bindSlider('sl-rot-square','val-rot-square','°',0);
+bindSlider('sl-a-rect','val-a-rect','μm',0);
+bindSlider('sl-b-rect','val-b-rect','μm',0);
+bindSlider('sl-rot-rect','val-rot-rect','°',0);
+bindSlider('sl-a-triangle','val-a-triangle','μm',0);
+bindSlider('sl-rot-triangle','val-rot-triangle','°',0);
+bindSlider('sl-r-pentagon','val-r-pentagon','μm',0);
+bindSlider('sl-rot-pentagon','val-rot-pentagon','°',0);
+
+document.getElementById('preset-colors').addEventListener('click', e=>{
+  const btn=e.target.closest('.color-btn');
+  if(!btn) return;
+  const wl=parseInt(btn.dataset.wl);
+  document.getElementById('sl-lambda').value=wl;
+  document.getElementById('val-lambda').textContent=wl+' nm';
+  document.querySelectorAll('.color-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  scheduleDraw();
+});
+
+document.getElementById('sel-screen').addEventListener('change', scheduleDraw);
+document.getElementById('sel-tonemap').addEventListener('change', scheduleDraw);
+
+function scheduleDraw() {
+  if(drawTimer) clearTimeout(drawTimer);
+  drawTimer=setTimeout(draw,30);
+}
+
+draw();
+</script>
+</body>
+</html>
